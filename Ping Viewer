@@ -1,0 +1,255 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+
+-- First, make sure we have a ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "PingDisplayGui"
+screenGui.ResetOnSpawn = false -- Don't reset when player respawns
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = player:WaitForChild("PlayerGui") -- Wait for PlayerGui to exist
+
+-- Main container frame
+local pingFrame = Instance.new("Frame")
+pingFrame.Name = "PingDisplay"
+pingFrame.Size = UDim2.new(0, 120, 0, 40)
+pingFrame.Position = UDim2.new(0.8, 0, 0.1, 0) -- Top-right corner
+pingFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+pingFrame.BackgroundTransparency = 0.3
+pingFrame.BorderSizePixel = 0
+pingFrame.ClipsDescendants = true
+pingFrame.Visible = true -- Ensure it's visible
+
+-- Rounded corners
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = pingFrame
+
+-- Title bar (for dragging)
+local titleBar = Instance.new("Frame")
+titleBar.Name = "TitleBar"
+titleBar.Size = UDim2.new(1, 0, 0, 20)
+titleBar.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+titleBar.BackgroundTransparency = 0.2
+titleBar.BorderSizePixel = 0
+
+local titleCorner = Instance.new("UICorner")
+titleCorner.CornerRadius = UDim.new(0, 8)
+titleCorner.Parent = titleBar
+
+local titleText = Instance.new("TextLabel")
+titleText.Name = "Title"
+titleText.Size = UDim2.new(1, -10, 1, 0)
+titleText.Position = UDim2.new(0, 5, 0, 0)
+titleText.BackgroundTransparency = 1
+titleText.Text = "Ping Monitor"
+titleText.TextColor3 = Color3.fromRGB(220, 220, 220)
+titleText.TextSize = 12
+titleText.Font = Enum.Font.GothamSemibold
+titleText.TextXAlignment = Enum.TextXAlignment.Left
+titleText.Parent = titleBar
+
+titleBar.Parent = pingFrame
+
+-- Close button
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "CloseButton"
+closeButton.Size = UDim2.new(0, 20, 0, 20)
+closeButton.Position = UDim2.new(1, -20, 0, 0)
+closeButton.BackgroundTransparency = 1
+closeButton.Text = "×"
+closeButton.TextColor3 = Color3.fromRGB(220, 220, 220)
+closeButton.TextSize = 16
+closeButton.Font = Enum.Font.GothamBold
+closeButton.ZIndex = 2
+
+closeButton.MouseEnter:Connect(function()
+	closeButton.TextColor3 = Color3.fromRGB(255, 100, 100)
+end)
+
+closeButton.MouseLeave:Connect(function()
+	closeButton.TextColor3 = Color3.fromRGB(220, 220, 220)
+end)
+
+closeButton.Parent = titleBar
+
+-- Content frame
+local contentFrame = Instance.new("Frame")
+contentFrame.Name = "Content"
+contentFrame.Size = UDim2.new(1, 0, 1, -20)
+contentFrame.Position = UDim2.new(0, 0, 0, 20)
+contentFrame.BackgroundTransparency = 1
+contentFrame.Parent = pingFrame
+
+-- Ping icon (using a simple circle as fallback)
+local pingIcon = Instance.new("Frame")
+pingIcon.Name = "PingIcon"
+pingIcon.Size = UDim2.new(0, 16, 0, 16)
+pingIcon.Position = UDim2.new(0, 8, 0.5, -8)
+pingIcon.BackgroundColor3 = Color3.fromRGB(180, 180, 255)
+pingIcon.BorderSizePixel = 0
+
+local iconCorner = Instance.new("UICorner")
+iconCorner.CornerRadius = UDim.new(1, 0) -- Makes it a circle
+iconCorner.Parent = pingIcon
+
+pingIcon.Parent = contentFrame
+
+-- Ping label
+local pingLabel = Instance.new("TextLabel")
+pingLabel.Name = "PingValue"
+pingLabel.Size = UDim2.new(1, -32, 1, 0)
+pingLabel.Position = UDim2.new(0, 30, 0, 0)
+pingLabel.BackgroundTransparency = 1
+pingLabel.Text = "0 ms"
+pingLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+pingLabel.TextSize = 16
+pingLabel.Font = Enum.Font.GothamBold
+pingLabel.TextXAlignment = Enum.TextXAlignment.Left
+pingLabel.Parent = contentFrame
+
+-- Color indicator (changes based on ping)
+local indicator = Instance.new("Frame")
+indicator.Name = "Indicator"
+indicator.Size = UDim2.new(0, 4, 0.6, 0)
+indicator.Position = UDim2.new(1, -8, 0.2, 0)
+indicator.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+indicator.BorderSizePixel = 0
+
+local indicatorCorner = Instance.new("UICorner")
+indicatorCorner.CornerRadius = UDim.new(0.5, 0)
+indicatorCorner.Parent = indicator
+
+indicator.Parent = contentFrame
+
+pingFrame.Parent = screenGui
+
+print("Ping Display GUI created successfully!")
+
+-- Drag functionality
+local dragging = false
+local dragInput, dragStart, startPos
+
+local function updateInput(input)
+	local delta = input.Position - dragStart
+	pingFrame.Position = UDim2.new(
+		startPos.X.Scale,
+		startPos.X.Offset + delta.X,
+		startPos.Y.Scale,
+		startPos.Y.Offset + delta.Y
+	)
+end
+
+titleBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		dragStart = input.Position
+		startPos = pingFrame.Position
+		
+		-- Fade effect when dragging
+		pingFrame.BackgroundTransparency = 0.1
+		titleBar.BackgroundTransparency = 0
+		
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+				-- Restore transparency
+				pingFrame.BackgroundTransparency = 0.3
+				titleBar.BackgroundTransparency = 0.2
+			end
+		end)
+	end
+end)
+
+titleBar.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and input == dragInput then
+		updateInput(input)
+	end
+end)
+
+-- Close functionality
+closeButton.MouseButton1Click:Connect(function()
+	-- Animate closing
+	local tweenInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local tween = TweenService:Create(pingFrame, tweenInfo, {
+		Size = UDim2.new(0, 0, 0, 0),
+		Position = UDim2.new(pingFrame.Position.X.Scale, pingFrame.Position.X.Offset + 60, 
+							pingFrame.Position.Y.Scale, pingFrame.Position.Y.Offset + 20)
+	})
+	tween:Play()
+	tween.Completed:Wait()
+	pingFrame.Visible = false
+end)
+
+-- Ping update function with color coding
+local function updatePingDisplay()
+	local success, ping = pcall(function()
+		return player:GetNetworkPing() * 1000
+	end)
+	
+	if success then
+		local roundedPing = math.floor(ping)
+		pingLabel.Text = tostring(roundedPing) .. " ms"
+		
+		-- Color coding based on ping
+		local color
+		if ping < 50 then
+			color = Color3.fromRGB(0, 255, 100) -- Green (good)
+		elseif ping < 100 then
+			color = Color3.fromRGB(255, 255, 0) -- Yellow (okay)
+		elseif ping < 200 then
+			color = Color3.fromRGB(255, 150, 0) -- Orange (poor)
+		else
+			color = Color3.fromRGB(255, 50, 50) -- Red (bad)
+		end
+		
+		-- Update indicator color
+		indicator.BackgroundColor3 = color
+		
+		-- Update icon color
+		pingIcon.BackgroundColor3 = color:lerp(Color3.fromRGB(180, 180, 255), 0.5)
+		
+		-- Update text color
+		pingLabel.TextColor3 = color:lerp(Color3.new(1, 1, 1), 0.7)
+	else
+		pingLabel.Text = "Error"
+		pingLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+	end
+end
+
+-- Update ping every 0.1 seconds (10 times per second)
+local updateInterval = 0.1
+local timeSinceLastUpdate = 0
+
+RunService.RenderStepped:Connect(function(deltaTime)
+	timeSinceLastUpdate += deltaTime
+	if timeSinceLastUpdate >= updateInterval then
+		updatePingDisplay()
+		timeSinceLastUpdate = 0
+	end
+end)
+
+-- Initial update (immediately)
+updatePingDisplay()
+
+-- Also update when the player respawns (to recreate GUI if needed)
+player.CharacterAdded:Connect(function()
+	-- Wait a moment for everything to load
+	wait(1)
+	-- Make sure GUI is visible
+	if pingFrame then
+		pingFrame.Visible = true
+	end
+	updatePingDisplay()
+end)
+
+print("Ping Display is now active!")
